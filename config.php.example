@@ -1,0 +1,12 @@
+<?php
+return [
+    'db' => [
+        'host' => 'localhost',
+        'user' => 'db_user',
+        'pass' => 'db_password',
+        'name' => 'db_name',
+        'charset' => 'utf8mb4',
+    ],
+    'admins' => ['admin_username'],
+    'uploads_dir' => __DIR__ . DIRECTORY_SEPARATOR . 'uploads',
+];

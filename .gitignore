@@ -1,0 +1,37 @@
+# Runtime uploads (keep preset avatars tracked if desired)
+uploads/msg_*
+uploads/*.txt
+uploads/*.png
+uploads/*.jpg
+uploads/*.jpeg
+uploads/*.webp
+uploads/*.gif
+uploads/*.pdf
+uploads/*.doc
+uploads/*.docx
+uploads/*.xls
+uploads/*.xlsx
+uploads/*.zip
+uploads/*.rar
+uploads/*.csv
+uploads/*.ogg
+uploads/*.wav
+uploads/*.mp3
+uploads/*.m4a
+uploads/*.webm
+
+# Local env/config
+.env
+.env.*
+
+# Logs/temp
+*.log
+*.tmp
+*.temp
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+

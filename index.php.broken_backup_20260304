@@ -1,0 +1,537 @@
+<?php
+session_start();
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+?>
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Ã˜Â§Ã™Ë†Ã˜ÂªÃ˜Â§</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Ctext x='32' y='42' font-size='30' text-anchor='middle' fill='%23fff'%3EÃ˜Â§%3C/text%3E%3C/svg%3E">
+    <style>
+        @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Vazirmatn'; src: url('fonts/Vazirmatn-Black.woff2') format('woff2'); font-weight: 900; font-style: normal; font-display: swap; }
+        :root { --ink: #000; --paper: #fff; --border: 3px solid #000; --accent: #FF5500; --bubble-sent: #000; --text-sent: #fff; --bubble-in: #fff; --text-in: #000; --shadow: 4px 4px 0px #000; }
+        body.dark { --ink: #fff; --paper: #1a1a1a; --border: 3px solid #fff; --accent: #FFD700; --bubble-sent: #fff; --text-sent: #000; --bubble-in: #333; --text-in: #fff; --shadow: 4px 4px 0px #fff; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Vazirmatn', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { display: flex; height: 100dvh; width: 100vw; background: var(--paper); overflow: hidden; color: var(--ink); transition: 0.3s; }
+        .icon { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+        /* LAYOUT */
+        #sidebar { width: 340px; border-right: var(--border); display: flex; flex-direction: column; background: var(--paper); z-index: 20; position:relative; }
+        #chat { flex: 1; display: flex; flex-direction: column; background: var(--paper); position: relative; min-width: 0; height: 100%; }
+        @media (max-width: 768px) { #sidebar { width: 100%; position: absolute; height: 100%; } #chat { width: 100%; position: absolute; height: 100%; transform: translateX(100%); transition: 0.2s ease-out; z-index: 30; } body.in-chat #sidebar { transform: translateX(-20%); opacity: 0; pointer-events: none; } body.in-chat #chat { transform: translateX(0); } }
+
+        .header { height: 70px; border-bottom: var(--border); display: flex; align-items: center; padding: 0 20px; flex-shrink: 0; justify-content: space-between; background: var(--paper); }
+        .logo { font-weight: 900; font-size: 28px; letter-spacing: -1px; text-transform: uppercase; }
+        .btn-icon { width: 40px; height: 40px; border: 2px solid var(--ink); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); background: var(--paper); flex-shrink: 0; }
+        .tabs { height: 60px; border-top: var(--border); display: flex; flex-shrink: 0; margin-top: auto; }
+        .tab { flex: 1; display: flex; flex-direction:column; align-items: center; justify-content: center; border-right: 2px solid var(--ink); cursor: pointer; background: var(--paper); font-weight: 900; font-size: 10px; }
+        .tab:last-child { border-right: none; } .tab.active { background: var(--ink); color: var(--paper); }
+        .view { flex: 1; overflow-y: auto; display: none; padding: 15px; flex-direction: column; } .view.active { display: flex; }
+        .search-container { flex: 0 0 40px; margin-bottom: 15px; } .search-box { width: 100%; height: 40px; padding: 0 15px; border: 2px solid var(--ink); border-radius: 99px; font-weight: bold; outline: none; background: var(--paper); color: var(--ink); box-sizing: border-box; }
+        .chat-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .chat-toolbar .search-container { flex: 1; margin-bottom: 0; }
+        .chat-add-btn { width: auto; min-width: 120px; margin-top: 0; white-space: nowrap; padding: 10px 14px; }
+        .list-title { font-size: 11px; font-weight: 900; opacity: 0.7; margin: 10px 0 6px; text-transform: uppercase; }
+        .list-note { font-size: 11px; font-weight: 900; color: var(--accent); margin: 0 0 8px; }
+
+        .dm-item { display: flex; align-items: center; padding: 10px; border-bottom: 1px solid rgba(128,128,128,0.2); cursor: pointer; min-height: 70px; border-radius: 8px; }
+        .dm-item.active-chat { background: var(--ink); color: var(--paper); } .dm-item.active-chat .dm-av { border-color: var(--paper); }
+        .dm-av { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 15px; object-fit: cover; background: #eee; }
+        .dm-name { font-weight: 800; font-size: 15px; } .online-dot { width: 10px; height: 10px; background: #00ff00; border: 2px solid var(--paper); border-radius: 50%; position: absolute; bottom: 12px; left: 38px; display:none; } .dm-item.online .online-dot { display:block; }
+        .group-item { border: 2px solid var(--ink); margin-bottom: 8px; box-shadow: 2px 2px 0 var(--ink); }
+        .dm-item.active-chat.group-item { border-color: var(--paper); box-shadow: none; }
+        .dm-av-fallback { display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; text-transform: uppercase; }
+        .dm-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .dm-sub { font-size: 11px; opacity: 0.8; font-weight: 700; }
+        .chat-pill { display: inline-flex; align-items: center; border: 1px solid var(--ink); border-radius: 999px; padding: 1px 8px; width: fit-content; }
+        
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding-bottom: 20px; }
+        /* CARD CSS FIXED WITH !IMPORTANT */
+        .card { 
+            border: 3px solid var(--ink) !important; 
+            height: 150px; display: flex; flex-direction: column; cursor: pointer; 
+            box-shadow: 4px 4px 0 var(--ink) !important; 
+            transition: 0.1s; position: relative; background: var(--paper); border-radius: 12px; overflow: hidden; 
+        }
+        .card:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 var(--ink) !important; }
+        .card:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink) !important; }
+        .card.active-chat { border-color: var(--accent) !important; box-shadow: 4px 4px 0 var(--accent) !important; }
+        .card-img { height: 75%; background: #eee; object-fit: cover; border-bottom: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 30px; color:black; background-size: cover; background-position: center; }
+        .card-title { height: 25%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 11px; text-transform: uppercase; text-align: center; line-height: 1.1; padding: 5px; color: var(--ink); }
+        .official-tag { position: absolute; top:5px; right:5px; background:var(--accent); border:2px solid black; font-size:8px; font-weight:900; padding:2px 5px; transform:rotate(5deg); box-shadow:2px 2px 0 black; z-index:5; pointer-events: none; color:black; }
+
+        /* CHAT */
+        #chat-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; color: #ccc; text-transform: uppercase; height:100%; }
+        #chat-content { display: none; flex-direction: column; height: 100%; width: 100%; flex: 1; overflow: hidden; }
+        #msgs { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; min-height: 0; }
+        .msg-row { display: flex; align-items: flex-end; animation: fadeIn 0.2s; margin-bottom: 5px; transition: background 0.2s; } 
+        .msg-row.sent { justify-content: flex-end; }
+        .msg-row.ctx-active .bubble { box-shadow: 0 0 0 4px rgba(128,128,128,0.3); }
+        .msg-row.highlight-jump .bubble { animation: flash 1s ease-out; } @keyframes flash { 0% { background: var(--accent); color:black; } 100% { background: transparent; } }
+        .msg-row.same-sender { margin-top: -8px; } .msg-row.same-sender .bubble { border-top-left-radius: 4px; border-top-right-radius: 4px; border-top: 1px solid var(--ink); } .msg-row.same-sender .msg-av { visibility: hidden; height: 0; margin: 0 8px 0 0; }
+        .bubble { max-width: 75%; padding: 10px 14px; border: var(--border); border-radius: 12px; position: relative; box-shadow: 3px 3px 0 rgba(0,0,0,0.1); font-weight: 600; font-size: 15px; word-wrap: break-word; }
+        .bubble.sent { background: var(--bubble-sent); color: var(--text-sent); border-bottom-right-radius: 0; margin-right: 5px; } .bubble.in { background: var(--bubble-in); color: var(--text-in); border-bottom-left-radius: 0; margin-left: 0; }
+        .bubble img { max-width: 100%; max-height: 350px !important; width: auto; height: auto; border: 2px solid white; border-radius: 5px; margin-top: 5px; display: block; cursor: zoom-in; object-fit: contain; }
+        .msg-av { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 8px; object-fit: cover; flex-shrink: 0; cursor: pointer; }
+        .time { font-size: 9px; opacity: 0.7; text-align: right; margin-top: 4px; font-weight: 400; display:flex; align-items:center; justify-content:flex-end; gap:3px; }
+        .reply-ref { border-left: 3px solid #ccc; padding: 8px 10px; margin-bottom: 8px; font-size: 11px; opacity: 0.9; background: rgba(128,128,128,0.2); border-radius: 4px; display: flex; align-items: center; gap: 8px; color: var(--ink); cursor: pointer; }
+        .bubble.sent .reply-ref { border-left-color: var(--paper); color: var(--paper); background: rgba(255,255,255,0.2); }
+        .reply-thumb { width: 30px !important; height: 30px !important; object-fit: cover; border-radius: 4px; border: 1px solid rgba(0,0,0,0.2); flex-shrink: 0; background:#eee; }
+        
+        /* NEW FILE STYLES */
+        .file-msg { display: flex; align-items: center; gap: 10px; background: rgba(128,128,128,0.1); padding: 8px; border-radius: 8px; border: 1px solid var(--ink); max-width: 300px; }
+        .file-icon-box { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 9px; color: white; border-radius: 5px; flex-shrink: 0; }
+        .file-info { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+        .file-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+        .file-dl-btn { font-size: 9px; text-decoration: none; font-weight: 900; opacity: 0.7; text-transform: uppercase; color: inherit; display: inline-block; }
+        .file-dl-btn:hover { opacity: 1; text-decoration: underline; }
+
+        .link-card { margin-top: 5px; border: 1px solid var(--ink); border-radius: 6px; overflow: hidden; background: rgba(128,128,128,0.1); display: block; text-decoration: none; color: inherit; font-size:10px; } .link-img { height: 100px; width: 100%; object-fit: cover; display: block; }
+        
+        .input-wrapper { border-top: var(--border); background: var(--paper); display: flex; flex-direction: column; flex-shrink: 0; }
+        .preview-bar, .reply-bar { padding: 10px; background: rgba(128,128,128,0.1); border-bottom: 2px solid var(--ink); display: none; align-items: center; gap: 10px; overflow-x: auto; white-space: nowrap; } .reply-bar { justify-content: space-between; }
+        .preview-item { position: relative; display: inline-block; width: 50px; height: 50px; flex-shrink: 0; margin-right: 5px; border: 2px solid var(--ink); border-radius: 5px; background: white; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .preview-item img { width: 100%; height: 100%; object-fit: cover; } .preview-remove { position: absolute; top: -5px; right: -5px; background: red; color: white; width: 15px; height: 15px; border-radius: 50%; font-size: 10px; display: flex; align-items: center; justify-content: center; border: 1px solid black; cursor: pointer; font-weight: bold; z-index: 2; }
+        .input-zone { padding: 15px; display: flex; gap: 10px; align-items: center; }
+        input[type=text] { flex: 1; padding: 12px; border: 2px solid var(--ink); border-radius: 30px; outline: none; font-weight: 700; background: var(--paper); color: var(--ink); }
+        #btn-send { background: var(--ink); color: var(--paper); border-color: var(--ink); padding: 0; display: flex; align-items: center; justify-content: center; cursor:pointer; }
+        .spinner { width: 20px; height: 20px; border: 3px solid var(--paper); border-top: 3px solid transparent; border-radius: 50%; animation: spin 0.8s linear infinite; } @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } } #btn-send.loading { pointer-events: none; opacity: 0.8; }
+
+        /* MODALS */
+        .overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.8); z-index: 1000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+        .modal { width: 90%; max-width: 350px; border: 4px solid var(--ink); padding: 25px; background: var(--paper); box-shadow: 8px 8px 0 var(--ink); text-align: center; max-height: 90vh; overflow-y: auto; position: relative; color: var(--ink); }
+        .settings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border: none; padding: 0; }
+        .settings-header h3 { margin: 0; font-size: 22px; font-weight: 900; text-transform: uppercase; border: none !important; padding: 0; }
+        #theme-toggle { width: 35px; height: 35px; border: 2px solid var(--ink); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 4px 4px 0 var(--ink); background: var(--paper); }
+        .modal h3 { margin-bottom: 35px; font-size: 22px; font-weight: 900; text-transform: uppercase; border-bottom: 3px solid var(--ink); padding-bottom: 10px; display:inline-block; }
+        #page-main h3 { border: none; padding: 0; margin: 0; }
+        .modal input[type="text"], .modal input[type="password"] { width: 100%; margin-bottom: 15px; padding: 12px; border: 2px solid var(--ink); font-weight: bold; outline:none; background: var(--paper); color: var(--ink); box-sizing:border-box; }
+        .btn { width: 100%; padding: 12px; background: var(--ink); color: var(--paper); font-weight: 900; border: none; cursor: pointer; margin-top: 5px; text-transform: uppercase; border: 2px solid var(--ink); } .btn:active { transform: translateY(2px); }
+        .avatar-edit-wrapper { position: relative; width: 80px; height: 80px; margin: 0 auto 10px auto; cursor: pointer; border: 3px solid var(--ink); border-radius: 50%; overflow: hidden; }
+        .curr-av { width: 100%; height: 100%; object-fit: cover; border: none; display:block; }
+        .avatar-edit-overlay { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.7); color: white; font-size: 9px; font-weight: bold; text-align: center; padding: 3px 0; opacity: 0; transition: 0.2s; } .avatar-edit-wrapper:hover .avatar-edit-overlay { opacity: 1; }
+        #new-room-prev, #edit-room-prev { width: 80px; height: 80px; object-fit: cover; border-radius: 50%; border: 3px solid var(--ink); margin: 0 auto 10px auto; display: block; }
+        .member-search-results { text-align: left; max-height: 100px; overflow-y: auto; border: 1px solid var(--ink); display: none; margin-bottom: 10px; background: var(--paper); position: absolute; width: 85%; z-index: 100; left: 7.5%; } .ms-item { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; font-weight: bold; font-size: 12px; } .ms-item:hover { background: rgba(128,128,128,0.2); }
+        #lightbox { background: rgba(0,0,0,0.95); z-index: 2000; } #lightbox img { max-width: 90%; max-height: 90%; border: 3px solid white; box-shadow: 0 0 20px rgba(0,0,0,0.5); } .lightbox-close { position: absolute; top: 20px; right: 20px; color: white; font-size: 40px; cursor: pointer; font-weight: bold; }
+        .page { display: none; } .page.active { display: block; } .set-btn-row { margin-bottom: 15px; width: 100%; }
+        .av-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; } .av-opt { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #ccc; cursor: pointer; object-fit: cover; } .av-opt.sel { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+        .toggle-row { display: flex; gap: 10px; margin-bottom: 20px; } .toggle-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid var(--ink); border-radius: 8px; padding: 12px; cursor: pointer; font-weight: bold; font-size: 12px; transition: 0.2s; } .toggle-btn.active { background: var(--ink); color: var(--paper); }
+        .chip-container { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; } .chip { background: var(--ink); color: var(--paper); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; display: flex; align-items: center; cursor: pointer; }
+        .room-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; } .room-header-info { display: flex; align-items: center; gap: 10px; } .rh-av { width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--ink); object-fit: cover; } .rh-name { font-weight: 900; font-size: 20px; text-transform: uppercase; } .rh-edit-btn { cursor: pointer; padding: 5px; border: 1px solid var(--ink); border-radius: 5px; } .rh-edit-btn:hover { background: var(--ink); color: var(--paper); }
+        .mem-list { max-height: 200px; overflow-y: auto; text-align: left; border: 2px solid var(--ink); margin-bottom: 10px; } .mem-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid rgba(128,128,128,0.2); } .mem-info { display: flex; align-items: center; gap: 10px; font-weight: bold; } .mem-rem { color: red; cursor: pointer; font-weight: 900; font-size: 10px; border: 1px solid red; padding: 2px 6px; text-transform: uppercase; }
+        .ctx-menu { display: none; position: fixed; background: var(--paper); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); z-index: 99999; min-width: 140px; border-radius: 6px; } .ctx-item { padding: 12px 15px; font-weight: 800; cursor: pointer; border-bottom: 2px solid rgba(128,128,128,0.2); text-transform: uppercase; font-size: 12px; color: var(--ink); } .ctx-item:hover { background: var(--ink); color: var(--paper); } .ctx-item:last-child { border-bottom: none; }
+        .ctx-item.admin-action { border-top: 2px solid var(--ink); color: var(--accent); }
+        #typing-indicator { font-size: 10px; color: var(--accent); font-weight: bold; margin-left: 10px; display: none; }
+        .typing-dots::after { content: ' .'; animation: dots 1s steps(5, end) infinite; } @keyframes dots { 0%, 20% { color: rgba(0,0,0,0); text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0);} 40% { color: var(--accent); text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0);} 60% { text-shadow: .25em 0 0 var(--accent), .5em 0 0 rgba(0,0,0,0);} 80%, 100% { text-shadow: .25em 0 0 var(--accent), .5em 0 0 var(--accent);}}
+    </style>
+</head>
+<body>
+    <div id="auth-modal" class="overlay" style="display: none;">
+        <div class="modal"><h1 class="logo" style="margin-bottom:20px; font-size: 40px;">Ã˜Â§Ã™Ë†Ã˜ÂªÃ˜Â§</h1><input type="text" id="u-name" class="modal-input" placeholder="Ã™â€ Ã˜Â§Ã™â€¦ ÃšÂ©Ã˜Â§Ã˜Â±Ã˜Â¨Ã˜Â±Ã›Å’"><input type="password" id="u-pass" class="modal-input" placeholder="Ã˜Â±Ã™â€¦Ã˜Â² Ã˜Â¹Ã˜Â¨Ã™Ë†Ã˜Â±"><button id="btn-login" class="btn">Ã™Ë†Ã˜Â±Ã™Ë†Ã˜Â¯</button><button id="btn-reg" class="btn" style="background:var(--paper); color:var(--ink);">Ã˜Â§Ã›Å’Ã˜Â¬Ã˜Â§Ã˜Â¯ Ã˜Â­Ã˜Â³Ã˜Â§Ã˜Â¨</button></div>
+    </div>
+    <div id="sidebar">
+        <div class="header"><div class="logo">Ã˜Â§Ã™Ë†Ã˜ÂªÃ˜Â§</div><div id="btn-open-settings" class="btn-icon"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0 1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></div></div>
+        <div id="view-dms" class="view active"><div class="search-container"><input type="text" id="search-dm" class="search-box" placeholder="Ã˜Â¬Ã˜Â³Ã˜ÂªÃ˜Â¬Ã™Ë†Ã›Å’ ÃšÂ©Ã˜Â§Ã˜Â±Ã˜Â¨Ã˜Â±Ã˜Â§Ã™â€ ..."></div><div id="dm-list" style="flex:1;"></div></div>
+        <div id="view-rooms" class="view"><button id="btn-show-new-room" class="btn" style="background:var(--paper); color:var(--ink); margin-bottom:15px;">+ Ã˜Â§Ã˜ÂªÃ˜Â§Ã™â€š Ã˜Â¬Ã˜Â¯Ã›Å’Ã˜Â¯</button><div id="room-grid" class="grid"></div></div>
+        <div class="tabs"><div id="tab-dms" class="tab active"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Ãšâ€ Ã˜ÂªÃ¢â‚¬Å’Ã™â€¡Ã˜Â§</div><div id="tab-rooms" class="tab"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg> Ã˜Â§Ã˜ÂªÃ˜Â§Ã™â€šÃ¢â‚¬Å’Ã™â€¡Ã˜Â§</div></div>
+    </div>
+    <div id="chat">
+        <div id="chat-empty">Ã›Å’ÃšÂ© ÃšÂ¯Ã™ÂÃ˜ÂªÃšÂ¯Ã™Ë† Ã˜Â§Ã™â€ Ã˜ÂªÃ˜Â®Ã˜Â§Ã˜Â¨ ÃšÂ©Ã™â€ Ã›Å’Ã˜Â¯</div>
+        <div id="chat-content">
+            <div class="header"><div style="display:flex; align-items:center; gap:10px;"><div id="btn-back" class="btn-icon"><svg class="icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></div><img id="head-av" style="width:40px; height:40px; border-radius:50%; border:2px solid var(--ink); object-fit:cover; cursor:pointer;"><div><div id="head-title" style="font-weight:900; font-size:18px; text-transform:uppercase;"></div><div id="typing-indicator" class="typing-dots">Ã˜Â¯Ã˜Â± Ã˜Â­Ã˜Â§Ã™â€ž Ã˜ÂªÃ˜Â§Ã›Å’Ã™Â¾</div></div></div><div style="display:flex; align-items:center; gap:10px;"><div id="head-gear" class="btn-icon" style="display:none;"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0 1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></div></div></div>
+            <div id="msgs"></div>
+            <div class="input-wrapper"><div id="preview-bar" class="preview-bar"></div><div id="reply-bar" class="reply-bar"><span>Ã˜Â¯Ã˜Â± Ã˜Â­Ã˜Â§Ã™â€ž Ã™Â¾Ã˜Â§Ã˜Â³Ã˜Â®...</span><span id="btn-cancel-reply" style="cursor:pointer;">ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¢</span></div><div class="input-zone"><input type="file" id="file-in" hidden multiple><div id="btn-attach" class="btn-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></div><input type="text" id="txt-in" placeholder="Ã™Â¾Ã›Å’Ã˜Â§Ã™â€¦ Ã˜Â¨Ã™â€ Ã™Ë†Ã›Å’Ã˜Â³Ã›Å’Ã˜Â¯..."><div id="btn-send" class="btn-icon"><svg class="icon" viewBox="0 0 24 24"><line x2="11" y1="2" x1="22" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></div></div></div>
+        </div>
+    </div>
+    
+    <div id="modal-settings" class="overlay" style="display:none;"><div class="modal"><div id="page-main" class="page active"><div class="settings-header"><h3>Ã˜ÂªÃ™â€ Ã˜Â¸Ã›Å’Ã™â€¦Ã˜Â§Ã˜Âª</h3><div id="theme-toggle"><svg class="icon" style="width:18px; height:18px;" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></div></div><div class="avatar-edit-wrapper" id="go-avatar"><img id="main-av-prev" class="curr-av" src="uploads/avatars/1.webp"><div class="avatar-edit-overlay">Ã™Ë†Ã›Å’Ã˜Â±Ã˜Â§Ã›Å’Ã˜Â´</div></div><h2 id="main-username" style="margin-bottom:20px; font-size:20px; font-weight:900; text-transform:uppercase; min-height:20px; color:var(--ink);"></h2><div class="toggle-row"><div id="btn-sound-toggle" class="toggle-btn"><svg class="icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg></div><div id="btn-notif-toggle" class="toggle-btn"><svg class="icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></div></div><button class="btn set-btn-row" id="go-username">Ã˜ÂªÃ˜ÂºÃ›Å’Ã›Å’Ã˜Â± Ã™â€ Ã˜Â§Ã™â€¦ ÃšÂ©Ã˜Â§Ã˜Â±Ã˜Â¨Ã˜Â±Ã›Å’</button><button class="btn set-btn-row" id="go-password">Ã˜ÂªÃ˜ÂºÃ›Å’Ã›Å’Ã˜Â± Ã˜Â±Ã™â€¦Ã˜Â² Ã˜Â¹Ã˜Â¨Ã™Ë†Ã˜Â±</button><button id="btn-logout" class="btn" style="background:red; border-color:black; margin-top:20px;">Ã˜Â®Ã˜Â±Ã™Ë†Ã˜Â¬</button><button class="btn btn-close-modal" style="background:var(--paper); color:var(--ink);">Ø¨Ø³ØªÙ†</button></div><div id="page-avatar" class="page"><h3>Ã˜Â¢Ã™Ë†Ã˜Â§Ã˜ÂªÃ˜Â§Ã˜Â±</h3><img id="set-av-prev" class="curr-av" src=""><div class="av-grid" id="set-av-grid"></div><button id="btn-up-av" class="btn" style="background:var(--paper); color:var(--ink);">Ã˜Â¢Ã™Â¾Ã™â€žÃ™Ë†Ã˜Â¯ Ã˜ÂªÃ˜ÂµÃ™Ë†Ã›Å’Ã˜Â±</button><input type="file" id="set-av-file" hidden><button id="btn-save-av" class="btn" style="margin-top:15px;">Ã˜Â°Ã˜Â®Ã›Å’Ã˜Â±Ã™â€¡</button><button class="btn back-btn-set" style="background:var(--paper); color:var(--ink);">Ã˜Â¨Ã˜Â§Ã˜Â²ÃšÂ¯Ã˜Â´Ã˜Âª</button></div><div id="page-user" class="page"><h3>Ã™â€ Ã˜Â§Ã™â€¦ ÃšÂ©Ã˜Â§Ã˜Â±Ã˜Â¨Ã˜Â±Ã›Å’</h3><input type="text" id="set-user" placeholder="Ã™â€ Ã˜Â§Ã™â€¦ ÃšÂ©Ã˜Â§Ã˜Â±Ã˜Â¨Ã˜Â±Ã›Å’ Ã˜Â¬Ã˜Â¯Ã›Å’Ã˜Â¯"> <button id="btn-save-user" class="btn">Ã˜Â°Ã˜Â®Ã›Å’Ã˜Â±Ã™â€¡</button><button class="btn back-btn-set">Ã˜Â¨Ã˜Â§Ã˜Â²ÃšÂ¯Ã˜Â´Ã˜Âª</button></div><div id="page-pass" class="page"><h3>Ã˜Â±Ã™â€¦Ã˜Â² Ã˜Â¹Ã˜Â¨Ã™Ë†Ã˜Â±</h3><input type="password" id="set-pass" placeholder="Ã˜Â±Ã™â€¦Ã˜Â² Ã˜Â¹Ã˜Â¨Ã™Ë†Ã˜Â± Ã˜Â¬Ã˜Â¯Ã›Å’Ã˜Â¯"> <input type="password" id="set-pass-conf" placeholder="Ã˜ÂªÃšÂ©Ã˜Â±Ã˜Â§Ã˜Â± Ã˜Â±Ã™â€¦Ã˜Â² Ã˜Â¹Ã˜Â¨Ã™Ë†Ã˜Â±"> <button id="btn-save-pass" class="btn">Ã˜Â°Ã˜Â®Ã›Å’Ã˜Â±Ã™â€¡</button><button class="btn back-btn-set">Ã˜Â¨Ã˜Â§Ã˜Â²ÃšÂ¯Ã˜Â´Ã˜Âª</button></div></div></div>
+    <div id="lightbox" class="overlay" style="display:none; background:rgba(0,0,0,0.95);"><span id="lightbox-close" class="lightbox-close">&times;</span><img id="lightbox-img" style="max-width:95%; max-height:85%; border:3px solid white; box-shadow:0 0 20px black;"></div>
+    <div id="modal-new-room" class="overlay" style="display:none;"><div class="modal"><h3>Ø§ØªØ§Ù‚ Ø¬Ø¯ÛŒØ¯</h3><div style="margin-bottom:10px;"><img id="new-room-prev" class="curr-av" src="uploads/avatars/1.webp"><div class="av-grid" id="room-av-grid"></div><button id="btn-room-up" class="btn">Ø¢Ù¾Ù„ÙˆØ¯ ØªØµÙˆÛŒØ±</button><input type="file" id="room-file-in" hidden></div><input type="text" id="inp-room-name" placeholder="Ù†Ø§Ù… Ø§ØªØ§Ù‚"><input type="text" id="inp-room-search" placeholder="+ Ø§ÙØ²ÙˆØ¯Ù† Ø¹Ø¶Ùˆ..."><div id="room-search-results" class="member-search-results"></div><div id="room-selected-chips" class="chip-container"></div><label id="lbl-official" style="display:none;align-items:center;margin:10px 0;font-weight:bold;"><input type="checkbox" id="chk-official"> Ø§ØªØ§Ù‚ Ø±Ø³Ù…ÛŒ</label><button id="btn-create-room" class="btn">Ø§ÛŒØ¬Ø§Ø¯</button><button class="btn btn-close-modal">Ù„ØºÙˆ</button></div></div>
+    <div id="modal-edit-room" class="overlay" style="display:none;"><div class="modal"><h3>Ã™Ë†Ã›Å’Ã˜Â±Ã˜Â§Ã›Å’Ã˜Â´ Ã˜Â§Ã˜ÂªÃ˜Â§Ã™â€š</h3><div style="margin-bottom:10px;"><img id="edit-room-prev" class="curr-av"><div class="av-grid" id="edit-av-grid"></div><button id="btn-edit-up" class="btn">Ã˜Â¢Ã™Â¾Ã™â€žÃ™Ë†Ã˜Â¯ Ã˜ÂªÃ˜ÂµÃ™Ë†Ã›Å’Ã˜Â±</button><input type="file" id="edit-file-in" hidden></div><input type="text" id="edit-room-name"><button id="btn-save-room" class="btn">Ã˜Â°Ã˜Â®Ã›Å’Ã˜Â±Ã™â€¡ Ã˜ÂªÃ˜ÂºÃ›Å’Ã›Å’Ã˜Â±Ã˜Â§Ã˜Âª</button><button id="btn-edit-back" class="btn">Ã˜Â¨Ã˜Â§Ã˜Â²ÃšÂ¯Ã˜Â´Ã˜Âª</button></div></div>
+    <div id="modal-room-info" class="overlay" style="display:none;"><div class="modal"><div class="room-header"><div class="room-header-info"><img id="rim-av" class="rh-av" onclick="openLightbox(this.src)"><div id="rim-title" class="rh-name"></div></div><div id="btn-rim-edit" class="rh-edit-btn" style="display:none;"><svg class="icon" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></div></div><input type="text" id="rim-add-inp" placeholder="+ Ã˜Â§Ã™ÂÃ˜Â²Ã™Ë†Ã˜Â¯Ã™â€  Ã˜Â¹Ã˜Â¶Ã™Ë†..." style="display:none;"><div id="ri-search-res" style="border:1px solid #ccc; max-height:80px; overflow-y:auto; display:none; text-align:left; margin-bottom:10px;"></div><div style="font-weight:900;text-align:right;margin-bottom:5px;font-size:12px;">Ã˜Â§Ã˜Â¹Ã˜Â¶Ã˜Â§</div><div id="rim-list" class="mem-list"></div><button id="btn-rim-delete" class="btn" style="background:red;border-color:black;display:none;">Ø­Ø°Ù Ø§ØªØ§Ù‚</button><button id="btn-rim-leave" class="btn" style="background:red;border-color:black;display:none;">ØªØ±Ú© Ø§ØªØ§Ù‚</button><button class="btn btn-close-modal">Ø¨Ø³ØªÙ†</button></div></div>
+    <div id="ctx" class="ctx-menu"><div id="ctx-copy" class="ctx-item">ÃšÂ©Ã™Â¾Ã›Å’</div><div id="ctx-reply" class="ctx-item">Ã™Â¾Ã˜Â§Ã˜Â³Ã˜Â®</div><div id="ctx-edit" class="ctx-item">Ã™Ë†Ã›Å’Ã˜Â±Ã˜Â§Ã›Å’Ã˜Â´</div><div id="ctx-delete" class="ctx-item" style="color:red;">Ã˜Â­Ã˜Â°Ã™Â</div></div>
+    <div id="ctx-admin-av" class="ctx-menu" style="display:none;"><div id="ctx-change-av" class="ctx-item admin-action">Ã˜ÂªÃ˜ÂºÃ›Å’Ã›Å’Ã˜Â± Ã˜Â¢Ã™Ë†Ã˜Â§Ã˜ÂªÃ˜Â§Ã˜Â± ÃšÂ©Ã˜Â§Ã˜Â±Ã˜Â¨Ã˜Â±</div></div>
+    <div id="ctx-room" class="ctx-menu"><div id="ctx-room-edit" class="ctx-item">Ã™Ë†Ã›Å’Ã˜Â±Ã˜Â§Ã›Å’Ã˜Â´ Ã˜Â§Ã˜ÂªÃ˜Â§Ã™â€š</div><div id="ctx-room-delete" class="ctx-item" style="color:red;">Ø­Ø°Ù Ø§ØªØ§Ù‚</div><div id="ctx-room-leave" class="ctx-item" style="color:red;">ØªØ±Ú© Ø§ØªØ§Ù‚</div></div>
+
+    <input type="file" id="admin-av-file" hidden>
+
+    <script>
+        window.openLightbox = function(src) { document.getElementById('lightbox').style.display='flex'; document.getElementById('lightbox-img').src=src; }
+
+        // NEW HELPER: Get clean file info
+        function getFileMeta(filename) {
+            let ext = filename.split('.').pop().toUpperCase();
+            let clean = filename.replace(/^msg_\d+_/, '');
+            let color = '#999';
+            if(['PDF'].includes(ext)) color = '#FF5500'; // Orange/Red
+            if(['JPG','JPEG','PNG','WEBP'].includes(ext)) color = '#00AA00'; // Green
+            if(['DOC','DOCX'].includes(ext)) color = '#0055FF'; // Blue
+            if(['XLS','XLSX','CSV'].includes(ext)) color = '#217346'; // Excel Green
+            if(['ZIP','RAR'].includes(ext)) color = '#666'; 
+            return { ext, clean, color };
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const myId = <?php echo $_SESSION['user_id'] ?? 0; ?>;
+            const isAdmin = <?php echo ($_SESSION['is_admin'] ?? 0) ? 'true' : 'false'; ?>; 
+            let csrfToken = <?php echo json_encode($_SESSION['csrf_token'] ?? '', JSON_UNESCAPED_UNICODE); ?>;
+            let currentChat = null; let lastMsgId = 0; let replyId = null; let editId = null; let ctxMsgId = null; let ctxRoomId = null;
+            let pendingFiles = []; let selAvPreset = null; let selRoomPreset = 'uploads/avatars/1.webp'; let editRoomPreset = null;
+            let pendingRoomMembers = []; let inspectingRoomId = null; let myProfile = { username: '', avatar: '' };
+            let adminTargetUserId = null; let offset = 0; let isLoadingOlder = false; let isChatInitializing = false;
+            let soundEnabled = (localStorage.getItem('sound') !== 'off');
+            
+            if(localStorage.getItem('theme') === 'dark') document.body.classList.add('dark');
+            document.getElementById('theme-toggle').addEventListener('click', () => { document.body.classList.toggle('dark'); localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light'); });
+            let btnSound = document.getElementById('btn-sound-toggle'); let btnNotif = document.getElementById('btn-notif-toggle');
+            function updateToggles() { if(soundEnabled) btnSound.classList.add('active'); else btnSound.classList.remove('active'); if(Notification.permission === 'granted') btnNotif.classList.add('active'); else btnNotif.classList.remove('active'); }
+            updateToggles();
+            function playTone() {
+                if(!soundEnabled) return;
+                try {
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(740, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.05, ctx.currentTime + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.15);
+                } catch(e) {}
+            }
+            btnSound.addEventListener('click', () => { soundEnabled = !soundEnabled; localStorage.setItem('sound', soundEnabled ? 'on' : 'off'); updateToggles(); if(soundEnabled) { playTone(); } });
+            btnNotif.addEventListener('click', () => { Notification.requestPermission().then(perm => { if(perm==='granted') updateToggles(); }); });
+            function notify(title, body) { if (!("Notification" in window)) return; if (Notification.permission === "granted") { new Notification(title, { body: body }); } }
+
+            if(isAdmin && document.getElementById('lbl-official')) document.getElementById('lbl-official').style.display = 'flex';
+            async function api(data, withCsrf = true) {
+                let fd = new FormData();
+                for(let k in data) fd.append(k, data[k]);
+                if(withCsrf && csrfToken && myId) fd.append('csrf_token', csrfToken);
+                try {
+                    let r = await fetch('api.php', { method: 'POST', body: fd });
+                    let j = await r.json();
+                    if(j?.data?.csrf_token) csrfToken = j.data.csrf_token;
+                    return j;
+                } catch(e) {
+                    return {status:'error', msg:'ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§Ãƒâ€ºÃ…â€™ ÃƒËœÃ‚Â§ÃƒËœÃ‚Â±ÃƒËœÃ‚ÂªÃƒËœÃ‚Â¨ÃƒËœÃ‚Â§ÃƒËœÃ‚Â· ÃƒËœÃ‚Â¨ÃƒËœÃ‚Â§ ÃƒËœÃ‚Â³ÃƒËœÃ‚Â±Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â±'};
+                }
+            }
+            async function apiForm(fd, withCsrf = true) {
+                if(withCsrf && csrfToken && myId) fd.append('csrf_token', csrfToken);
+                try {
+                    let r = await fetch('api.php', { method: 'POST', body: fd });
+                    let j = await r.json();
+                    if(j?.data?.csrf_token) csrfToken = j.data.csrf_token;
+                    return j;
+                } catch(e) {
+                    return {status:'error', msg:'ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§Ãƒâ€ºÃ…â€™ ÃƒËœÃ‚Â§ÃƒËœÃ‚Â±ÃƒËœÃ‚ÂªÃƒËœÃ‚Â¨ÃƒËœÃ‚Â§ÃƒËœÃ‚Â· ÃƒËœÃ‚Â¨ÃƒËœÃ‚Â§ ÃƒËœÃ‚Â³ÃƒËœÃ‚Â±Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â±'};
+                }
+            }
+            
+            // FIX: Removed forced replace to support PNGs
+            function getAv(url) { return (url && url!=='NULL') ? url : 'uploads/avatars/1.webp'; }
+            
+            const faTimeFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {hour: '2-digit', minute:'2-digit'});
+            function formatTime(sqlDate) { if(!sqlDate) return ''; let d = new Date(sqlDate.replace(' ', 'T')); return faTimeFmt.format(d); }
+            function scrollToBottom() { let box = document.getElementById('msgs'); if(box.lastElementChild) box.lastElementChild.scrollIntoView(false); else box.scrollTop = box.scrollHeight; }
+            function hideMenus() { document.querySelectorAll('.ctx-menu').forEach(m => m.style.display='none'); }
+            window.addEventListener('click', (e) => { if(!e.target.closest('.ctx-menu')) hideMenus(); });
+            function openModal(id) { document.getElementById(id).style.display = 'flex'; if(id === 'modal-settings') { if(myProfile.avatar) document.getElementById('main-av-prev').src = getAv(myProfile.avatar); if(myProfile.username) document.getElementById('main-username').innerText = myProfile.username; } }
+            function closeModal() { document.querySelectorAll('.overlay').forEach(e => e.style.display = 'none'); }
+            document.querySelectorAll('.overlay').forEach(o => o.addEventListener('mousedown', (e) => { if(e.target === o) closeModal(); }));
+            document.querySelectorAll('.btn-close-modal').forEach(b => b.addEventListener('click', closeModal));
+            function setTab(type) { document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); document.getElementById('view-'+type).classList.add('active'); document.getElementById('tab-'+type).classList.add('active'); }
+            document.getElementById('tab-dms').addEventListener('click', () => setTab('dms')); document.getElementById('tab-rooms').addEventListener('click', () => setTab('rooms'));
+            document.getElementById('lightbox-close').addEventListener('click', () => document.getElementById('lightbox').style.display='none');
+            
+            document.body.addEventListener('click', (e) => { if (e.target.classList.contains('msg-av') || e.target.id === 'head-av' || e.target.id === 'rim-av') { window.openLightbox(e.target.src); } });
+            function showPage(pid) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.getElementById(pid).classList.add('active'); }
+            document.getElementById('btn-open-settings').addEventListener('click', () => { openModal('modal-settings'); showPage('page-main'); });
+            document.querySelectorAll('.back-btn-set').forEach(b => b.addEventListener('click', () => showPage('page-main')));
+            document.getElementById('go-avatar').addEventListener('click', () => { let curr = document.getElementById('main-av-prev').src; if(curr) document.getElementById('set-av-prev').src = curr; showPage('page-avatar'); renderAvGrid('set-av-grid', 'set-av-prev', (src) => { selAvPreset = src; document.getElementById('set-av-file').value = ''; }); });
+            document.getElementById('go-username').addEventListener('click', () => showPage('page-user')); document.getElementById('go-password').addEventListener('click', () => showPage('page-pass'));
+            document.getElementById('btn-up-av').addEventListener('click', () => document.getElementById('set-av-file').click());
+            document.getElementById('set-av-file').addEventListener('change', (e) => { if(e.target.files[0]) document.getElementById('set-av-prev').src = URL.createObjectURL(e.target.files[0]); });
+            document.getElementById('btn-save-user').addEventListener('click', async () => { await api({action:'update_profile', username:document.getElementById('set-user').value}); location.reload(); });
+            document.getElementById('btn-save-pass').addEventListener('click', async () => { await api({action:'update_profile', password:document.getElementById('set-pass').value}); location.reload(); });
+            document.getElementById('btn-logout').addEventListener('click', async () => { await api({action:'logout'}); location.reload(); });
+            
+            if (!myId) { document.getElementById('auth-modal').style.display = 'flex'; document.getElementById('btn-login').addEventListener('click', () => doAuth('login')); document.getElementById('btn-reg').addEventListener('click', () => doAuth('register')); }
+            else { loadData(); setInterval(() => pollMessages(false), 2000); setInterval(loadData, 12000); }
+            document.getElementById('u-pass').addEventListener('keydown', (e) => { if(e.key === 'Enter') doAuth('login'); });
+            async function doAuth(act) { let u = document.getElementById('u-name').value; let p = document.getElementById('u-pass').value; let res = await api({ action:act, username:u, password:p }, false); if(res.status === 'success') location.reload(); else alert(res.msg || 'Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â±Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â¯ Ãƒâ„¢Ã¢â‚¬Â ÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Â¦Ãƒâ„¢Ã‹â€ Ãƒâ„¢Ã‚ÂÃƒâ„¢Ã¢â‚¬Å¡ ÃƒËœÃ‚Â¨Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â¯'); }
+
+            async function loadData() {
+                let res = await api({ action: 'init_data' }); if(res.status !== 'success') return;
+                if(res?.data?.csrf_token) csrfToken = res.data.csrf_token;
+                if(res.data.me) { myProfile = res.data.me; document.getElementById('main-av-prev').src = getAv(res.data.me.avatar); document.getElementById('main-username').innerText = res.data.me.username; }
+                let dh=''; res.data.dms.forEach(u=>{ let on=(parseInt(u.is_online)===1)?'online':''; let typ=(parseInt(u.is_typing)===1)?'<span style="font-size:10px;color:#FF5500;">ÃƒËœÃ‚Â¯ÃƒËœÃ‚Â± ÃƒËœÃ‚Â­ÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¾ ÃƒËœÃ‚ÂªÃƒËœÃ‚Â§Ãƒâ€ºÃ…â€™Ãƒâ„¢Ã‚Â¾...</span>':''; dh+=`<div class="dm-item ${on}" data-id="${u.id}" data-name="${u.username}" data-av="${u.avatar}"><div style="position:relative;"><img src="${getAv(u.avatar)}" class="dm-av"><div class="online-dot"></div></div><div class="dm-name">${u.username} ${typ}</div></div>`; });
+                if(document.getElementById('dm-list').innerHTML.length!=dh.length) document.getElementById('dm-list').innerHTML=dh;
+                let rh=''; res.data.rooms.forEach(r=>{ let bg=r.avatar?`background-image:url(${getAv(r.avatar)})`:'background:#eee'; let bdg=r.is_official==1?'<div class="official-tag">ÃƒËœÃ‚Â±ÃƒËœÃ‚Â³Ãƒâ„¢Ã¢â‚¬Â¦Ãƒâ€ºÃ…â€™</div>':''; rh+=`<div class="card" id="room-${r.id}" data-id="${r.id}" data-name="${r.name}" data-av="${r.avatar}" data-creator="${r.created_by}">${bdg}<div class="card-img" style="${bg}">${r.avatar?'':r.icon}</div><div class="card-title">${r.name}</div></div>`; });
+                if(document.getElementById('room-grid').innerHTML.length!=rh.length) document.getElementById('room-grid').innerHTML=rh;
+            }
+            document.getElementById('dm-list').addEventListener('click', (e) => { const item = e.target.closest('.dm-item'); if (item) { document.querySelectorAll('.dm-item, .card').forEach(x => x.classList.remove('active-chat')); item.classList.add('active-chat'); openChat(item.dataset.id, 'dm', item.dataset.name, item.dataset.av); } });
+            document.getElementById('room-grid').addEventListener('click', (e) => { const item = e.target.closest('.card'); if (item) { document.querySelectorAll('.dm-item, .card').forEach(x => x.classList.remove('active-chat')); item.classList.add('active-chat'); openChat(item.dataset.id, 'room', item.dataset.name, item.dataset.av); } });
+            document.getElementById('search-dm').addEventListener('keyup', async (e) => { let q = e.target.value; if(q.length < 1) { loadData(); return; } let res = await api({action:'search_users', q}); let h = ''; res.data.forEach(u => { h += `<div class="dm-item" id="search-${u.id}" data-id="${u.id}" data-name="${u.username}" data-av="${u.avatar}"><img src="${getAv(u.avatar)}" class="dm-av"><div class="dm-name">${u.username}</div></div>`; }); document.getElementById('dm-list').innerHTML = h; document.querySelectorAll('.dm-item').forEach(el => { el.addEventListener('click', () => openChat(el.dataset.id, 'dm', el.dataset.name, el.dataset.av)); }); });
+
+            document.getElementById('msgs').addEventListener('contextmenu', (e) => {
+                let bubble = e.target.closest('.bubble');
+            document.getElementById('ctx-reply').addEventListener('click', () => { hideMenus(); replyId=ctxMsgId; let origText = document.getElementById('msg-txt-'+ctxMsgId) ? document.getElementById('msg-txt-'+ctxMsgId).innerText : '[تصویر/فایل]'; document.getElementById('reply-bar').style.display='flex'; document.querySelector('#reply-bar span').innerText = "در پاسخ به: " + origText.substring(0, 20) + "..."; document.getElementById('txt-in').focus(); });
+            document.getElementById('ctx-edit').addEventListener('click', () => { hideMenus(); editId=ctxMsgId; document.getElementById('txt-in').value=document.getElementById('msg-txt-'+ctxMsgId).innerText; document.getElementById('reply-bar').style.display='flex'; document.querySelector('#reply-bar span').innerText="در حال ویرایش..."; });
+                    document.querySelectorAll('.msg-row').forEach(r => r.classList.remove('ctx-active')); let row = bubble.closest('.msg-row'); row.classList.add('ctx-active');
+                    ctxMsgId = row.id.replace('msg-', ''); let isMine = row.classList.contains('sent');
+                    document.getElementById('ctx-edit').style.display = isMine ? 'block' : 'none';
+                    document.getElementById('ctx-delete').style.display = (isMine || isAdmin) ? 'block' : 'none';
+                    let m = document.getElementById('ctx'); m.style.display='block';
+                    let x = e.pageX; let y = e.pageY; if(x + 150 > window.innerWidth) x -= 150; if(y + 160 > window.innerHeight) y -= 160; m.style.left = x + 'px'; m.style.top = y + 'px';
+                }
+            });
+
+            document.getElementById('ctx-reply').addEventListener('click', () => { hideMenus(); replyId=ctxMsgId; let origText = document.getElementById('msg-txt-'+ctxMsgId) ? document.getElementById('msg-txt-'+ctxMsgId).innerText : '[ÃƒËœÃ‚ÂªÃƒËœÃ‚ÂµÃƒâ„¢Ã‹â€ Ãƒâ€ºÃ…â€™ÃƒËœÃ‚Â±/Ãƒâ„¢Ã‚ÂÃƒËœÃ‚Â§Ãƒâ€ºÃ…â€™Ãƒâ„¢Ã¢â‚¬Å¾]'; document.getElementById('reply-bar').style.display='flex'; document.querySelector('#reply-bar span').innerText = "ÃƒËœÃ‚Â¯ÃƒËœÃ‚Â± Ãƒâ„¢Ã‚Â¾ÃƒËœÃ‚Â§ÃƒËœÃ‚Â³ÃƒËœÃ‚Â® ÃƒËœÃ‚Â¨Ãƒâ„¢Ã¢â‚¬Â¡: " + origText.substring(0, 20) + "..."; document.getElementById('txt-in').focus(); });
+            document.getElementById('ctx-edit').addEventListener('click', () => { hideMenus(); editId=ctxMsgId; document.getElementById('txt-in').value=document.getElementById('msg-txt-'+ctxMsgId).innerText; document.getElementById('reply-bar').style.display='flex'; document.querySelector('#reply-bar span').innerText="Ø¯Ø± Ø­Ø§Ù„ ÙˆÛŒØ±Ø§ÛŒØ´..."; });
+            document.getElementById('ctx-delete').addEventListener('click', async()=>{ hideMenus(); await api({action:'delete_message', id:ctxMsgId}); let el = document.getElementById('msg-'+ctxMsgId); if(el) el.remove(); });
+            document.getElementById('ctx-copy').addEventListener('click', () => { hideMenus(); let txt = document.getElementById('msg-txt-'+ctxMsgId).innerText; navigator.clipboard.writeText(txt); });
+
+            document.getElementById('room-grid').addEventListener('contextmenu', (e) => { 
+                let item = e.target.closest('.card'); if(!item) return; e.preventDefault(); e.stopPropagation(); ctxRoomId = item.dataset.id; 
+                let menu = document.getElementById('ctx-room'); menu.style.display='block'; let x = e.pageX; let y = e.pageY; if(x+150 > window.innerWidth) x-=150; if(y+100 > window.innerHeight) y-=100; menu.style.left = x+'px'; menu.style.top = y+'px'; 
+                newDel.addEventListener('click', async () => { hideMenus(); if(confirm('اتاق حذف شود؟')) { await api({action:'delete_room', room_id:ctxRoomId}); loadData(); } }); 
+                let editBtn = document.getElementById('ctx-room-edit'); editBtn.style.display = canManage ? 'block' : 'none'; 
+                let newEdit = editBtn.cloneNode(true); editBtn.parentNode.replaceChild(newEdit, editBtn); 
+                newLeave.addEventListener('click', async () => { hideMenus(); if(confirm('از اتاق خارج شوید؟')) { await api({action:'leave_room', room_id:ctxRoomId}); loadData(); } }); 
+                    hideMenus(); 
+                    inspectingRoomId = ctxRoomId;
+                    document.getElementById('edit-room-name').value = item.dataset.name; 
+                    openRoomSettings(ctxRoomId); 
+                }); 
+                let delBtn = document.getElementById('ctx-room-delete'); delBtn.style.display = canManage ? 'block' : 'none'; 
+                let newDel = delBtn.cloneNode(true); delBtn.parentNode.replaceChild(newDel, delBtn); 
+                newDel.addEventListener('click', async () => { hideMenus(); if(confirm('ÃƒËœÃ‚Â§ÃƒËœÃ‚ÂªÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¡ ÃƒËœÃ‚Â­ÃƒËœÃ‚Â°Ãƒâ„¢Ã‚Â ÃƒËœÃ‚Â´Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â¯ÃƒËœÃ…Â¸')) { await api({action:'delete_room', room_id:ctxRoomId}); loadData(); } }); 
+                let leaveBtn = document.getElementById('ctx-room-leave'); leaveBtn.style.display = !canManage ? 'block' : 'none'; 
+                let newLeave = leaveBtn.cloneNode(true); leaveBtn.parentNode.replaceChild(newLeave, leaveBtn); 
+                newLeave.addEventListener('click', async () => { hideMenus(); if(confirm('ÃƒËœÃ‚Â§ÃƒËœÃ‚Â² ÃƒËœÃ‚Â§ÃƒËœÃ‚ÂªÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¡ ÃƒËœÃ‚Â®ÃƒËœÃ‚Â§ÃƒËœÃ‚Â±ÃƒËœÃ‚Â¬ ÃƒËœÃ‚Â´Ãƒâ„¢Ã‹â€ Ãƒâ€ºÃ…â€™ÃƒËœÃ‚Â¯ÃƒËœÃ…Â¸')) { await api({action:'leave_room', room_id:ctxRoomId}); loadData(); } }); 
+            });
+
+            function openChat(id, type, name, avatar) {
+                currentChat = { id, type, name };
+                document.getElementById('chat-empty').style.display='none'; document.getElementById('chat-content').style.display='flex';
+                document.getElementById('head-title').innerText = name; document.getElementById('head-av').src = getAv(avatar);
+                document.getElementById('head-gear').style.display = (type === 'room') ? 'flex' : 'none';
+                document.body.classList.add('in-chat');
+                document.getElementById('msgs').innerHTML = '';
+                lastMsgId = 0; offset = 0; isChatInitializing = true;
+                pollMessages(false);
+            }
+            document.getElementById('btn-back').addEventListener('click', () => { document.body.classList.remove('in-chat'); document.getElementById('chat-content').style.display='none'; document.getElementById('chat-empty').style.display='flex'; currentChat = null; });
+
+            window.openRoomSettings = async function(rid) { 
+                inspectingRoomId = rid; 
+                let res = await api({ action:'get_room_details', room_id:rid }); 
+                document.getElementById('rim-title').innerText = res.data.info.name; 
+                document.getElementById('rim-av').src = getAv(res.data.info.avatar); 
+                let h = ''; 
+                res.data.members.forEach(m => { let btn = (res.data.is_creator && m.id!=myId) ? `<div class="mem-rem" id="rem-${m.id}">ÃƒËœÃ‚Â­ÃƒËœÃ‚Â°Ãƒâ„¢Ã‚Â</div>` : ''; h += `<div class="mem-row"><div class="mem-info"><img src="${getAv(m.avatar)}" style="width:30px;height:30px;border-radius:50%;">${m.username}</div>${btn}</div>`; }); 
+                document.getElementById('rim-list').innerHTML = h; 
+                
+                let btnDel = document.getElementById('btn-rim-delete'); 
+                let btnLeave = document.getElementById('btn-rim-leave'); 
+                let btnEdit = document.getElementById('btn-rim-edit'); 
+                let addInp = document.getElementById('rim-add-inp'); 
+                
+                if(btnDel) btnDel.style.display='none'; if(btnLeave) btnLeave.style.display='none'; if(btnEdit) btnEdit.style.display='none'; if(addInp) addInp.style.display='none'; 
+                
+                if(res.data.is_creator) { 
+                    if(addInp) addInp.style.display='block'; 
+                    if(btnEdit) {
+                        btnEdit.style.display='block'; 
+                        let newEdit = btnEdit.cloneNode(true);
+                        btnEdit.parentNode.replaceChild(newEdit, btnEdit);
+                        newDel.addEventListener('click', async () => { if(confirm('اتاق برای همیشه حذف شود؟')) { await api({action:'delete_room', room_id:rid}); closeModal(); if(currentChat && currentChat.id == rid) { document.body.classList.remove('in-chat'); currentChat=null; } loadData(); } }); 
+                            closeModal(); 
+                            document.getElementById('edit-room-name').value = res.data.info.name;
+                            document.getElementById('edit-room-prev').src = getAv(res.data.info.avatar);
+                            openModal('modal-edit-room');
+                        });
+                    }
+                    if(btnDel) { 
+                        newLeave.addEventListener('click', async () => { if(confirm('از اتاق خارج شوید؟')) { await api({action:'leave_room', room_id:rid}); closeModal(); if(currentChat && currentChat.id == rid) { document.body.classList.remove('in-chat'); currentChat=null; } loadData(); } }); 
+                        let newDel = btnDel.cloneNode(true); 
+                        btnDel.parentNode.replaceChild(newDel, btnDel); 
+                        newDel.addEventListener('click', async () => { if(confirm('ÃƒËœÃ‚Â§ÃƒËœÃ‚ÂªÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¡ ÃƒËœÃ‚Â¨ÃƒËœÃ‚Â±ÃƒËœÃ‚Â§Ãƒâ€ºÃ…â€™ Ãƒâ„¢Ã¢â‚¬Â¡Ãƒâ„¢Ã¢â‚¬Â¦Ãƒâ€ºÃ…â€™ÃƒËœÃ‚Â´Ãƒâ„¢Ã¢â‚¬Â¡ ÃƒËœÃ‚Â­ÃƒËœÃ‚Â°Ãƒâ„¢Ã‚Â ÃƒËœÃ‚Â´Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â¯ÃƒËœÃ…Â¸')) { await api({action:'delete_room', room_id:rid}); closeModal(); if(currentChat && currentChat.id == rid) { document.body.classList.remove('in-chat'); currentChat=null; } loadData(); } }); 
+                    } 
+                    res.data.members.forEach(m => { let btn = document.getElementById('rem-'+m.id); if(btn) btn.addEventListener('click', async()=>{ await api({action:'remove_member', room_id:rid, user_id:m.id}); openRoomSettings(rid); }); }); 
+                } else { 
+                    if(btnLeave) { 
+                        btnLeave.style.display='block'; 
+                        let newLeave = btnLeave.cloneNode(true); 
+                        btnLeave.parentNode.replaceChild(newLeave, btnLeave); 
+                        newLeave.addEventListener('click', async () => { if(confirm('ÃƒËœÃ‚Â§ÃƒËœÃ‚Â² ÃƒËœÃ‚Â§ÃƒËœÃ‚ÂªÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¡ ÃƒËœÃ‚Â®ÃƒËœÃ‚Â§ÃƒËœÃ‚Â±ÃƒËœÃ‚Â¬ ÃƒËœÃ‚Â´Ãƒâ„¢Ã‹â€ Ãƒâ€ºÃ…â€™ÃƒËœÃ‚Â¯ÃƒËœÃ…Â¸')) { await api({action:'leave_room', room_id:rid}); closeModal(); if(currentChat && currentChat.id == rid) { document.body.classList.remove('in-chat'); currentChat=null; } loadData(); } }); 
+                    } 
+                } 
+                openModal('modal-room-info'); 
+            }
+
+            document.getElementById('head-gear').addEventListener('click', () => { if(currentChat && currentChat.type === 'room') openRoomSettings(currentChat.id); });
+            document.getElementById('rim-add-inp').addEventListener('keyup', async (e) => { let q = e.target.value; let div = document.getElementById('ri-search-res'); if(q.length<1) { div.style.display='none'; return; } let res = await api({action:'search_users', q}); div.innerHTML = ''; div.style.display = 'block'; res.data.forEach(u => { let d = document.createElement('div'); d.innerText=u.username; d.style.padding='10px'; d.style.cursor='pointer'; d.addEventListener('click', async()=>{ await api({action:'add_member_by_name', room_id:inspectingRoomId, username:u.username}); div.style.display='none'; e.target.value=''; openRoomSettings(inspectingRoomId); }); div.appendChild(d); }); });
+            
+            function cancelReply() { replyId=null; editId=null; document.getElementById('reply-bar').style.display='none'; document.getElementById('txt-in').value=''; }
+            document.getElementById('btn-cancel-reply').addEventListener('click', cancelReply);
+            document.getElementById('btn-attach').addEventListener('click', () => document.getElementById('file-in').click());
+            document.getElementById('file-in').addEventListener('change', (e) => { let files = Array.from(e.target.files); if(files.length > 0) { pendingFiles = [...pendingFiles, ...files]; updatePreviewBar(); } document.getElementById('txt-in').focus(); });
+            function renderAvGrid(elId, prevId, cb) { let g=document.getElementById(elId); g.innerHTML=''; for(let i=1;i<=8;i++){ let src=`uploads/avatars/${i}.webp`; let img=document.createElement('img'); img.src=src; img.className='av-opt'; img.addEventListener('click', ()=>{ document.querySelectorAll('.av-opt').forEach(x=>x.classList.remove('sel')); img.classList.add('sel'); document.getElementById(prevId).src=src; cb(src); }); g.appendChild(img); }}
+            function renderChips() { let c=document.getElementById('room-selected-chips'); c.innerHTML=''; pendingRoomMembers.forEach(m=>{ let d=document.createElement('div'); d.className='chip'; d.innerHTML=`${m.name} <span>&times;</span>`; d.addEventListener('click', ()=>{ pendingRoomMembers=pendingRoomMembers.filter(x=>x.id!==m.id); renderChips(); }); c.appendChild(d); }); }
+            function updatePreviewBar() { let bar=document.getElementById('preview-bar'); bar.innerHTML=''; if(pendingFiles.length>0){ bar.style.display='flex'; pendingFiles.forEach((file,i)=>{ let div=document.createElement('div'); div.className='preview-item'; if(file.type.startsWith('image/')){ let img=document.createElement('img'); let r=new FileReader(); r.onload=(ev)=>img.src=ev.target.result; r.readAsDataURL(file); div.appendChild(img); } else { let icon=document.createElement('div'); icon.className='preview-file-icon'; icon.innerText='ÃƒÂ°Ã…Â¸Ã¢â‚¬Å“Ã¢â‚¬Å¾'; div.appendChild(icon); } let rm=document.createElement('div'); rm.className='preview-remove'; rm.innerHTML='&times;'; rm.addEventListener('click', ()=>{ pendingFiles.splice(i,1); updatePreviewBar(); }); div.appendChild(rm); bar.appendChild(div); }); } else { bar.style.display='none'; } }
+            
+            document.getElementById('inp-room-search').addEventListener('keyup', async (e) => { 
+                let q = e.target.value; 
+                let div = document.getElementById('room-search-results'); 
+                if(q.length < 1) { div.style.display='none'; return; } 
+                let res = await api({action:'search_users', q}); 
+                div.innerHTML = ''; div.style.display = 'block'; 
+                res.data.forEach(u => { 
+                    let d = document.createElement('div'); 
+                    d.className = 'ms-item';
+                    d.innerText = u.username; 
+                    d.addEventListener('click', () => { 
+                        if (!pendingRoomMembers.find(m => m.id === u.id)) {
+                            pendingRoomMembers.push({id: u.id, name: u.username});
+                            renderChips();
+                        }
+            document.getElementById('btn-create-room').addEventListener('click', async () => { let n=document.getElementById('inp-room-name').value; let f=document.getElementById('room-file-in').files[0]; let isOff=document.getElementById('chk-official')?document.getElementById('chk-official').checked:0; let memIds=pendingRoomMembers.map(m=>m.id); if(!n) return; let fd=new FormData(); fd.append('action','create_room'); fd.append('name',n); fd.append('is_official',isOff?1:0); fd.append('members',JSON.stringify(memIds)); if(f)fd.append('cover',f); else if(selRoomPreset)fd.append('cover_preset',selRoomPreset); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'خطا'); return; } closeModal(); loadData(); });
+                        e.target.value=''; 
+                    }); 
+                    div.appendChild(d); 
+                }); 
+            });
+
+            document.getElementById('btn-show-new-room').addEventListener('click', () => { openModal('modal-new-room'); pendingRoomMembers = []; renderChips(); renderAvGrid('room-av-grid', 'new-room-prev', (src) => { selRoomPreset = src; document.getElementById('room-file-in').value = ''; }); });
+            document.getElementById('btn-room-up').addEventListener('click', () => document.getElementById('room-file-in').click());
+            document.getElementById('room-file-in').addEventListener('change', (e) => { if(e.target.files[0]) document.getElementById('new-room-prev').src = URL.createObjectURL(e.target.files[0]); });
+            
+            document.getElementById('btn-create-room').addEventListener('click', async () => { let n=document.getElementById('inp-room-name').value; let f=document.getElementById('room-file-in').files[0]; let isOff=document.getElementById('chk-official')?document.getElementById('chk-official').checked:0; let memIds=pendingRoomMembers.map(m=>m.id); if(!n) return; let fd=new FormData(); fd.append('action','create_room'); fd.append('name',n); fd.append('is_official',isOff?1:0); fd.append('members',JSON.stringify(memIds)); if(f)fd.append('cover',f); else if(selRoomPreset)fd.append('cover_preset',selRoomPreset); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§'); return; } closeModal(); loadData(); });
+
+            document.getElementById('btn-edit-up').addEventListener('click', () => document.getElementById('edit-file-in').click());
+            document.getElementById('edit-file-in').addEventListener('change', (e) => { if(e.target.files[0]) document.getElementById('edit-room-prev').src = URL.createObjectURL(e.target.files[0]); });
+            
+            document.getElementById('edit-room-prev').addEventListener('click', () => document.getElementById('edit-file-in').click());
+            
+            // FIX: BACK BUTTON LOGIC
+            document.getElementById('btn-edit-back').addEventListener('click', () => {
+                closeModal(); // Close edit
+                openRoomSettings(inspectingRoomId); // Re-open info
+            });
+
+                    if(_res.status!=='success'){ alert(_res.msg || 'خطا'); return; }
+                let n=document.getElementById('edit-room-name').value; 
+                let f=document.getElementById('edit-file-in').files[0]; 
+                if(!n) return; 
+                if(f){
+                    let fd=new FormData();
+                    fd.append('action','edit_room');
+                    fd.append('room_id', inspectingRoomId); 
+                    fd.append('name',n);
+                    fd.append('cover',f);
+                    let _res = await apiForm(fd);
+                    if(_res.status!=='success'){ alert(_res.msg || 'ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§'); return; }
+                } else if(editRoomPreset) {
+                    await api({action:'edit_room', room_id:inspectingRoomId, name:n, cover_preset:editRoomPreset});
+                } else {
+                    await api({action:'edit_room', room_id:inspectingRoomId, name:n});
+                }
+                closeModal(); loadData(); 
+                        if (txt) { let fd = new FormData(); fd.append('action', 'send_message'); fd.append('target_id', currentChat.id); fd.append('type', currentChat.type); fd.append('message', txt); if(replyId) fd.append('reply_id', replyId); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'خطا'); return; } }
+                        if (pendingFiles.length > 0) { for (let file of pendingFiles) { let fd = new FormData(); fd.append('action', 'send_message'); fd.append('target_id', currentChat.id); fd.append('type', currentChat.type); fd.append('message', ''); if(replyId) fd.append('reply_id', replyId); fd.append('file', file); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'خطا'); return; } } }
+
+            async function send() {
+                let btn = document.getElementById('btn-send'); if(btn.classList.contains('loading')) return; 
+                let input = document.getElementById('txt-in'); let txt = input.value.trim();
+                if(!txt && pendingFiles.length === 0) return;
+                btn.classList.add('loading'); btn.style.pointerEvents = 'none'; let originalIcon = btn.innerHTML; btn.innerHTML = '<div class="spinner"></div>';
+                try {
+                    if(editId) { await api({action:'edit_message', id:editId, text:txt}); cancelReply(); } 
+                    else {
+                        if (txt) { let fd = new FormData(); fd.append('action', 'send_message'); fd.append('target_id', currentChat.id); fd.append('type', currentChat.type); fd.append('message', txt); if(replyId) fd.append('reply_id', replyId); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§'); return; } }
+                        if (pendingFiles.length > 0) { for (let file of pendingFiles) { let fd = new FormData(); fd.append('action', 'send_message'); fd.append('target_id', currentChat.id); fd.append('type', currentChat.type); fd.append('message', ''); if(replyId) fd.append('reply_id', replyId); fd.append('file', file); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§'); return; } } }
+                    }
+                    input.value = ''; pendingFiles = []; updatePreviewBar(); cancelReply(); pollMessages(false);
+                } catch (e) { alert('ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§ ÃƒËœÃ‚Â¯ÃƒËœÃ‚Â± ÃƒËœÃ‚Â§ÃƒËœÃ‚Â±ÃƒËœÃ‚Â³ÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¾'); } 
+                finally { btn.classList.remove('loading'); btn.style.pointerEvents = 'auto'; btn.innerHTML = originalIcon; document.getElementById('txt-in').focus(); }
+            }
+            document.getElementById('btn-send').addEventListener('click', send);
+            document.getElementById('txt-in').addEventListener('keydown', (e) => { if(e.key==='Enter') send(); });
+
+            async function pollMessages(loadingOlder) {
+                if(!currentChat) return;
+                let res = await api({ action:'get_messages', target_id:currentChat.id, type:currentChat.type, last_id:(loadingOlder?0:lastMsgId), offset:(loadingOlder?offset:0) });
+                if(res.status==='success' && res.data.length>0) {
+                    let box = document.getElementById('msgs');
+                    let prevUser = null;
+                    if(!loadingOlder && !isChatInitializing) {
+                        let newest = res.data[res.data.length - 1];
+                        if (parseInt(newest.id) > lastMsgId && parseInt(newest.user_id) !== myId) {
+                            if(soundEnabled) playTone();
+                            if(document.hidden && Notification.permission==="granted") { notify(newest.username, (newest.type=='image'?'Ãƒâ€ºÃ…â€™ÃƒÅ¡Ã‚Â© ÃƒËœÃ‚ÂªÃƒËœÃ‚ÂµÃƒâ„¢Ã‹â€ Ãƒâ€ºÃ…â€™ÃƒËœÃ‚Â± ÃƒËœÃ‚Â§ÃƒËœÃ‚Â±ÃƒËœÃ‚Â³ÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Å¾ ÃƒËœÃ‚Â´ÃƒËœÃ‚Â¯':newest.message)); }
+                        }
+                    }
+                    let html = '';
+                    res.data.forEach(m => {
+                        lastMsgId = Math.max(lastMsgId, parseInt(m.id));
+                        if(document.getElementById('msg-'+m.id) && !loadingOlder) return;
+                        let isMe = m.user_id == myId;
+                        let sameSender = (prevUser === m.user_id);
+                        prevUser = m.user_id;
+                        let rep = '';
+                        if(m.reply_msg || m.reply_type === 'image') { let rContent = m.reply_type === 'image' ? `<div style="display:flex;align-items:center;gap:5px;"><img src="${m.reply_path}" class="reply-thumb"><span>ÃƒËœÃ‚ÂªÃƒËœÃ‚ÂµÃƒâ„¢Ã‹â€ Ãƒâ€ºÃ…â€™ÃƒËœÃ‚Â±</span></div>` : m.reply_msg; rep = `<div class="reply-ref" onclick="let target=document.getElementById('msg-${m.reply_to_id}');if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('highlight-jump');setTimeout(()=>target.classList.remove('highlight-jump'),1000);}"><b>${m.reply_user}:</b> ${rContent}</div>`; }
+                        let content = '';
+                        // FIX: NEW FILE LOGIC
+                        if (m.type === 'image') content = `<img src="${m.file_path}" onclick="window.openLightbox(this.src)">`;
+                        else if (m.type === 'file') {
+                            let fm = getFileMeta(m.file_path.split('/').pop());
+                            content = `<div class="file-msg">
+                                <div class="file-icon-box" style="background:${fm.color}">${fm.ext}</div>
+                                <div class="file-info">
+                                    <div class="file-name" title="${fm.clean}">${fm.clean}</div>
+                                    <a href="${m.file_path}" download class="file-dl-btn">ÃƒËœÃ‚Â¯ÃƒËœÃ‚Â§Ãƒâ„¢Ã¢â‚¬Â Ãƒâ„¢Ã¢â‚¬Å¾Ãƒâ„¢Ã‹â€ ÃƒËœÃ‚Â¯</a>
+                                </div>
+                            </div>`;
+                        }
+                        else content = `<div class="msg-text" id="msg-txt-${m.id}">${m.message}</div>`;
+                        let linkHtml = '';
+                        let timeStr = formatTime(m.created_at);
+                        let showAvPlaceholder = (!isMe && currentChat.type !== 'dm');
+                        let bubble = `<div class="msg-row ${isMe?'sent':''} ${sameSender?'same-sender':''}" id="msg-${m.id}">
+                            ${ (!isMe && !sameSender) ? (showAvPlaceholder ? `<img src="${getAv(m.avatar)}" class="msg-av" onclick="window.openLightbox(this.src)">` : '') : (!isMe && showAvPlaceholder ? `<div class="msg-av" style="visibility:hidden"></div>` : '') }
+                if(f) { let fd = new FormData(); fd.append('action','update_profile'); fd.append('avatar', f); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'خطا'); return; } } else if (selAvPreset) { await api({action:'update_profile', avatar_preset:selAvPreset}); } location.reload();
+                        html += bubble;
+                    });
+                    if (loadingOlder) box.innerHTML = html + box.innerHTML;
+                    if(confirm("آواتار این کاربر تغییر کند؟")) { let fd = new FormData(); fd.append('action', 'update_profile'); fd.append('target_user_id', adminTargetUserId); fd.append('avatar', e.target.files[0]); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'خطا'); return; } alert('آواتار تغییر کرد'); loadData(); }
+                    if(!loadingOlder && !isChatInitializing) { let imgs = box.querySelectorAll('img'); if(imgs.length > 0) imgs[imgs.length-1].onload = scrollToBottom; }
+                }
+                isChatInitializing = false;
+            }
+            document.getElementById('btn-save-av').addEventListener('click', async () => {
+                let f = document.getElementById('set-av-file').files[0];
+                if(f) { let fd = new FormData(); fd.append('action','update_profile'); fd.append('avatar', f); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'ÃƒËœÃ‚Â®ÃƒËœÃ‚Â·ÃƒËœÃ‚Â§'); return; } } else if (selAvPreset) { await api({action:'update_profile', avatar_preset:selAvPreset}); } location.reload();
+            });
+            document.getElementById('admin-av-file').addEventListener('change', async (e) => {
+                if(e.target.files[0] && adminTargetUserId) {
+                    if(confirm("Ã˜Â¢Ã™Ë†Ã˜Â§Ã˜ÂªÃ˜Â§Ã˜Â± Ã˜Â§Ã›Å’Ã™â€  ÃšÂ©Ã˜Â§Ã˜Â±Ã˜Â¨Ã˜Â± Ã˜ÂªÃ˜ÂºÃ›Å’Ã›Å’Ã˜Â± ÃšÂ©Ã™â€ Ã˜Â¯Ã˜Å¸")) { let fd = new FormData(); fd.append('action', 'update_profile'); fd.append('target_user_id', adminTargetUserId); fd.append('avatar', e.target.files[0]); let _res = await apiForm(fd); if(_res.status!=='success'){ alert(_res.msg || 'Ã˜Â®Ã˜Â·Ã˜Â§'); return; } alert('Ã˜Â¢Ã™Ë†Ã˜Â§Ã˜ÂªÃ˜Â§Ã˜Â± Ã˜ÂªÃ˜ÂºÃ›Å’Ã›Å’Ã˜Â± ÃšÂ©Ã˜Â±Ã˜Â¯'); loadData(); }
+                }
+                adminTargetUserId = null;
+            });
+        });
+    </script>
+</body>
+</html>
